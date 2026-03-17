@@ -1,0 +1,15 @@
+@import "tailwindcss";
+@plugin "daisyui";
+
+@theme {
+    --color-primary: oklch(0.645 0.246 16.439);
+    --color-secondary: oklch(0.483 0.253 267.391);
+    --color-accent: oklch(0.748 0.26 141.656);
+}
+
+/* Custom AstroRestro Utilities */
+@layer base {
+    body {
+        @apply bg-base-100 text-base-content;
+    }
+}
