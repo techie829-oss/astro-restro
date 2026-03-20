@@ -32,9 +32,13 @@ new class extends Component
                     <div tabindex="0" role="button" class="btn btn-ghost btn-sm {{ request()->routeIs('admin.*') ? 'btn-active' : '' }}">
                         {{ __('Management') }}
                     </div>
-                    <ul tabindex="0" class="dropdown-content z-[1] menu p-2 shadow bg-base-100 rounded-box w-52 border border-base-300">
+                    <ul tabindex="0" class="dropdown-content z-[1] menu p-2 shadow bg-base-100 rounded-box w-64 border border-base-300">
                         <li><a href="{{ route('admin.reports') }}" wire:navigate class="font-black text-primary">{{ __('Analytics Hub') }}</a></li>
+                        <li><a href="{{ route('admin.z-report') }}" wire:navigate class="font-bold text-secondary italic">{{ __('Daily Z-Report') }}</a></li>
                         <li><a href="{{ route('admin.orders') }}" wire:navigate>{{ __('Order History') }}</a></li>
+                        <li><a href="{{ route('admin.reservations') }}" wire:navigate>{{ __('Reservations') }}</a></li>
+                        <li><a href="{{ route('admin.expenses') }}" wire:navigate>{{ __('Expense Tracker') }}</a></li>
+                        <li><a href="{{ route('admin.audit') }}" wire:navigate>{{ __('Audit Logs') }}</a></li>
                         <div class="divider my-0 opacity-50"></div>
                         <li><a href="{{ route('admin.inventory') }}" wire:navigate>{{ __('Inventory / Stock') }}</a></li>
                         <li><a href="{{ route('admin.recipes') }}" wire:navigate>{{ __('Recipes (BOM)') }}</a></li>

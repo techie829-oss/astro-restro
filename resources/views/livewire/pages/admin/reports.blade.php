@@ -5,6 +5,7 @@ use Livewire\Attributes\Layout;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
+use App\Models\Expense;
 use Illuminate\Support\Facades\DB;
 
 new #[Layout('layouts.app')] class extends Component {
@@ -13,7 +14,8 @@ new #[Layout('layouts.app')] class extends Component {
         // Real analytics logic
         $today = now()->startOfDay();
         
-        $totalRevenue = Order::where('status', 'paid')->where('created_at', '>=', $today)->sum('payable_amount');
+        $revenue = Order::where('status', 'paid')->where('created_at', '>=', $today)->sum('payable_amount');
+        $totalExpenses = Expense::where('date', '>=', $today->toDateString())->sum('amount');
         $totalOrders = Order::where('created_at', '>=', $today)->count();
         $pendingOrders = Order::whereIn('status', ['pending', 'confirmed', 'preparing', 'ready'])->count();
         
@@ -25,7 +27,8 @@ new #[Layout('layouts.app')] class extends Component {
             ->get();
 
         return [
-            'revenue' => $totalRevenue,
+            'revenue' => $revenue,
+            'totalExpenses' => $totalExpenses,
             'orders_count' => $totalOrders,
             'pending_count' => $pendingOrders,
             'topProducts' => $topProducts,
@@ -67,11 +70,13 @@ new #[Layout('layouts.app')] class extends Component {
         <div class="card bg-base-100 border border-base-300 shadow-xl">
             <div class="card-body">
                 <div class="flex justify-between items-center opacity-50">
-                    <span class="font-bold uppercase text-xs tracking-widest">Top Performance</span>
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>
+                    <span class="font-bold uppercase text-xs tracking-widest">Net Profit/Loss</span>
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
                 </div>
-                <div class="text-xl font-black mt-2 truncate">{{ $topProducts->first()->product_name ?? 'No Sales' }}</div>
-                <p class="text-xs mt-2 font-bold text-primary italic">Highest selling item</p>
+                <div class="text-4xl font-black mt-2 {{ ($revenue - $totalExpenses) >= 0 ? 'text-success' : 'text-error' }}">
+                    ₹ {{ number_format($revenue - $totalExpenses, 2) }}
+                </div>
+                <p class="text-xs mt-2 font-bold opacity-70 italic">After ₹ {{ number_format($totalExpenses, 2) }} expenses</p>
             </div>
         </div>
     </div>

@@ -8,13 +8,13 @@ use App\Models\Product;
 use Illuminate\Support\Facades\Session;
 
 new #[Layout('layouts.public')] class extends Component {
-    public Branch $branch;
+    public $branch;
     public $activeCategory = null;
     public $cart = [];
     public $total = 0;
 
-    public function mount($branch) {
-        $this->branch = Branch::where('slug', $branch)->firstOrFail();
+    public function mount($slug) {
+        $this->branch = Branch::where('slug', $slug)->firstOrFail();
         $this->cart = Session::get('public_cart', []);
         $this->calculateTotal();
     }
@@ -66,7 +66,8 @@ new #[Layout('layouts.public')] class extends Component {
     }
 
     public function with() {
-        $productsQuery = Product::where('is_active', true);
+        $productsQuery = Product::query();
+        
         if ($this->activeCategory) {
             $productsQuery->where('category_id', $this->activeCategory);
         }
@@ -96,7 +97,7 @@ new #[Layout('layouts.public')] class extends Component {
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" /></svg>
                     <span class="font-black">₹ {{ number_format($total, 2) }}</span>
                 </div>
-                <div tabindex="0" class="dropdown-content z-[1] card card-compact w-80 p-2 shadow-2xl bg-base-100 mt-4 border border-base-300 animate-in zoom-in-95 duration-200">
+                <div tabindex="0" class="dropdown-content z-[1] card card-compact w-80 p-2 shadow-2xl bg-base-100 mt-4 border border-base-300">
                     <div class="card-body">
                         <h3 class="font-black text-lg border-b border-base-300 pb-2 italic">Your Basket</h3>
                         <div class="max-h-64 overflow-y-auto space-y-4 py-4">
@@ -121,7 +122,7 @@ new #[Layout('layouts.public')] class extends Component {
                                 <span class="font-bold opacity-50 uppercase text-xs">Subtotal</span>
                                 <span class="font-black text-xl text-primary italic">₹ {{ number_format($total, 2) }}</span>
                             </div>
-                            <button class="btn btn-primary btn-block font-black italic rounded-xl">Secure Checkout →</button>
+                            <a href="{{ route('public.checkout', ['slug' => $branch->slug]) }}" wire:navigate class="btn btn-primary btn-block font-black italic rounded-xl">Secure Checkout →</a>
                         @endif
                     </div>
                 </div>

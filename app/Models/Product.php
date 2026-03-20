@@ -22,9 +22,19 @@ class Product extends Model {
         return $this->hasMany(ProductBranchSetting::class);
     }
 
-    // Helper to get price for a specific branch
+    /**
+     * Get price for a specific branch. Falls back to base_price.
+     */
     public function getPriceForBranch($branchId) {
         $setting = $this->branchSettings()->where('branch_id', $branchId)->first();
         return $setting?->price ?? $this->base_price;
+    }
+
+    /**
+     * Get tax rate for a specific branch. Falls back to global tax rate.
+     */
+    public function getTaxForBranch($branchId) {
+        $setting = $this->branchSettings()->where('branch_id', $branchId)->first();
+        return $setting?->taxRate ?? $this->taxRate;
     }
 }

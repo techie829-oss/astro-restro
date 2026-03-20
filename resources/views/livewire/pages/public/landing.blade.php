@@ -35,6 +35,10 @@ new #[Layout('layouts.public')] class extends Component {
                 <h1 class="text-7xl md:text-8xl font-black tracking-tighter mb-8 italic">Taste the <span class="text-primary text-outline">Difference.</span></h1>
                 <p class="py-6 text-2xl opacity-70 font-bold max-w-2xl mx-auto leading-relaxed">Artisanal flavors, multiple locations, one unforgettable experience. Choose your nearest hub to start.</p>
                 
+                <div class="flex justify-center gap-4 mt-8">
+                    <a href="{{ route('public.book') }}" wire:navigate class="btn btn-primary btn-lg rounded-2xl font-black italic shadow-xl">BOOK A TABLE →</a>
+                </div>
+                
                 <!-- Branch Selection Grid -->
                 <div class="mt-16">
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">

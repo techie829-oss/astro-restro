@@ -16,8 +16,24 @@ new #[Layout('layouts.app')] class extends Component {
         $this->selectedOrder = Order::with(['items', 'table', 'user', 'branch'])->find($id);
     }
 
+    public function printBill($id) {
+        $order = Order::with(['items', 'branch', 'user'])->find($id);
+        if ($order) {
+            $rawData = \App\Services\PrinterService::generateReceipt($order);
+            $this->dispatch('notify', ['message' => 'Receipt generated for ' . $order->order_number, 'type' => 'success']);
+        }
+    }
+
     public function updateOrderStatus($id, $status) {
-        Order::find($id)->update(['status' => $status]);
+        $order = Order::find($id);
+        if (!$order) return;
+        
+        $oldStatus = $order->status;
+        $order->update(['status' => $status]);
+        
+        // LOG AUDIT
+        \App\Services\AuditService::log('order_status_updated', $order, ['status' => $oldStatus], ['status' => $status]);
+
         if ($this->selectedOrder && $this->selectedOrder->id == $id) {
             $this->viewOrder($id);
         }
@@ -162,8 +178,12 @@ new #[Layout('layouts.app')] class extends Component {
                         </div>
 
                         <div class="flex flex-col gap-2">
-                            <h4 class="font-bold text-xs uppercase opacity-50 mb-1">Quick Status Update</h4>
+                            <h4 class="font-bold text-xs uppercase opacity-50 mb-1">Actions</h4>
                             <div class="flex flex-wrap gap-2">
+                                <button wire:click="printBill({{ $selectedOrder->id }})" class="btn btn-primary btn-sm flex-grow font-black italic">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
+                                    Print Receipt
+                                </button>
                                 @if($selectedOrder->status != 'paid')
                                     <button wire:click="updateOrderStatus({{ $selectedOrder->id }}, 'paid')" class="btn btn-success btn-sm flex-grow font-black italic">Mark as PAID</button>
                                 @endif
