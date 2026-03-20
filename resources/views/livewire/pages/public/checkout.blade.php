@@ -8,6 +8,7 @@ use App\Models\OrderItem;
 use App\Models\PaymentLog;
 use App\Services\FeatureManager;
 use App\Services\SMSService;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\DB;
 use Razorpay\Api\Api;
@@ -70,7 +71,7 @@ new #[Layout('layouts.public')] class extends Component {
             $this->is_verified = true;
             
             if ($this->payment_method === 'online') {
-                return $this->initiateOnlinePayment();
+                return $this->processOnlinePayment();
             }
 
             return $this->completeOrder();
@@ -79,18 +80,27 @@ new #[Layout('layouts.public')] class extends Component {
         $this->addError('otp_input', 'Invalid OTP. Please try again.');
     }
 
-    private function initiateOnlinePayment() {
-        $api = new Api(env('RAZORPAY_KEY', 'rzp_test_placeholder'), env('RAZORPAY_SECRET', 'secret_placeholder'));
+    private function processOnlinePayment() {
+        $api = new Api(config('services.razorpay.key', 'rzp_test_placeholder'), config('services.razorpay.secret', 'secret_placeholder'));
         
         try {
+            $amount = ($this->total + ($this->order_type === 'delivery' ? 40 : 0)) * 100;
+            
             $razorpayOrder = $api->order->create([
                 'receipt'         => 'rcpt_' . time(),
-                'amount'          => ($this->total + ($this->order_type === 'delivery' ? 40 : 0)) * 100,
+                'amount'          => $amount,
                 'currency'        => 'INR',
             ]);
 
+            // Create Order first in "Pending" state
+            $order = $this->createOrderInDB([
+                'gateway_order_id' => $razorpayOrder['id'],
+                'payment_status' => 'unpaid',
+                'status' => 'pending'
+            ]);
+
             $this->dispatch('initiateRazorpay', [
-                'key' => env('RAZORPAY_KEY', 'rzp_test_placeholder'),
+                'key' => config('services.razorpay.key', 'rzp_test_placeholder'),
                 'amount' => $razorpayOrder['amount'],
                 'order_id' => $razorpayOrder['id'],
                 'name' => $this->branch->name,
@@ -98,15 +108,16 @@ new #[Layout('layouts.public')] class extends Component {
                 'customer_phone' => $this->customer_phone,
             ]);
         } catch (\Exception $e) {
+            Log::error('Razorpay Error: ' . $e->getMessage());
             $this->dispatch('notify', ['message' => 'Payment gateway error.', 'type' => 'error']);
         }
     }
 
-    public function completeOrder($gatewayData = null) {
+    private function createOrderInDB($extraData = []) {
         $botUser = \App\Models\User::where('email', 'bot@astrorestro.test')->first();
         
-        $order_number_data = DB::transaction(function () use ($gatewayData, $botUser) {
-            $order = Order::create([
+        return DB::transaction(function () use ($botUser, $extraData) {
+            $order = Order::create(array_merge([
                 'branch_id' => $this->branch->id,
                 'user_id' => $botUser->id ?? 1, 
                 'order_number' => Order::generateOrderNumber(),
@@ -115,11 +126,9 @@ new #[Layout('layouts.public')] class extends Component {
                 'total_amount' => $this->total,
                 'payable_amount' => $this->total + ($this->order_type === 'delivery' ? 40 : 0),
                 'payment_method' => $this->payment_method,
-                'payment_status' => $gatewayData ? 'paid' : 'unpaid',
-                'gateway_order_id' => $gatewayData['razorpay_order_id'] ?? null,
-                'gateway_payment_id' => $gatewayData['razorpay_payment_id'] ?? null,
+                'payment_status' => 'unpaid',
                 'notes' => "Verified Customer: {$this->customer_name} | Phone: {$this->customer_phone} | " . $this->notes,
-            ]);
+            ], $extraData));
 
             foreach ($this->cart as $item) {
                 $product = \App\Models\Product::find($item['id']);
@@ -140,20 +149,37 @@ new #[Layout('layouts.public')] class extends Component {
                 ]);
             }
 
-            if ($gatewayData) {
+            return $order;
+        });
+    }
+
+    public function completeOrder($gatewayData = null) {
+        if ($gatewayData) {
+            // Find the pending order and update it
+            $order = Order::where('gateway_order_id', $gatewayData['razorpay_order_id'])->first();
+            if ($order) {
+                $order->update([
+                    'payment_status' => 'paid',
+                    'gateway_payment_id' => $gatewayData['razorpay_payment_id'],
+                    'status' => 'confirmed'
+                ]);
+
                 PaymentLog::create([
                     'order_id' => $order->id,
                     'gateway' => 'razorpay',
-                    'event' => 'payment_success',
+                    'event' => 'payment_success_client',
                     'payload' => $gatewayData
                 ]);
+
+                Session::forget('public_cart');
+                return redirect()->route('public.track', ['order_number' => $order->order_number]);
             }
-
-            return $order->order_number;
-        });
-
-        Session::forget('public_cart');
-        return redirect()->route('public.track', ['order_number' => $order_number_data]);
+        } else {
+            // Manual Payment / Pay at Store
+            $order = $this->createOrderInDB();
+            Session::forget('public_cart');
+            return redirect()->route('public.track', ['order_number' => $order->order_number]);
+        }
     }
 
     public function with() {
